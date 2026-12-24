@@ -1,0 +1,73 @@
+.PHONY: all clean depsclean
+
+BUILDROOT := $(abspath ./build)
+LIBROOT := $(abspath ./lib)
+OBJROOT := $(abspath ./obj)
+
+DEPSDIR := $(abspath ./deps)
+SRCDIR := $(abspath ./)
+INCLUDEDIR := $(abspath ./include)
+
+CC := clang
+CFLAGS := -Wall -Wextra -Wshadow -Winline -std=c11 -fcolor-diagnostics -I$(INCLUDEDIR)
+LDFLAGS := -fuse-ld=lld
+
+SRCS := bython.c
+OBJS := $(SRCS:%.c=%.o)
+HEADERS :=
+
+SPLEXER_VERSION := 9924196
+SPLEXER_DIR := $(DEPSDIR)/splexer-$(SPLEXER_VERSION)
+
+SPTL_VERSION := 0fd347a
+SPTL_DIR := $(DEPSDIR)/sptl.h-$(SPTL_VERSION)
+
+BUILDDIR := $(BUILDROOT)/$(CONFIG)
+OBJDIR := $(OBJROOT)/$(CONFIG)
+LIBDIR := $(LIBROOT)/$(CONFIG)
+
+LIBS := -lsplexer
+
+all: $(BUILDDIR)/bython
+
+$(BUILDDIR)/bython: $(OBJS:%=$(OBJDIR)/%) $(LIBDIR)/libsplexer.a
+	mkdir -p $(BUILDDIR)
+	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $(OBJS:%=$(OBJDIR)/%) -L$(LIBDIR) $(LIBS)
+
+$(OBJDIR)/%.o: $(SRCDIR)/%.c $(HEADERS:%=$(SRCDIR)/%) $(INCLUDEDIR)/sptl.h $(INCLUDEDIR)/splexer.h
+	mkdir -p $(OBJDIR)
+	$(CC) $(CFLAGS) -o $@ -c $<
+
+$(LIBDIR)/libsplexer.a:  $(SPLEXER_DIR).tar.gz
+	$(MAKE) -C $(SPLEXER_DIR) clean
+	mkdir -p $(LIBDIR)
+	$(MAKE) -C $(SPLEXER_DIR) $(SPLEXER_FLAGS) all
+	cp -f $(SPLEXER_DIR)/build/libsplexer.a $(LIBDIR)/libsplexer.a
+
+$(INCLUDEDIR)/splexer.h: $(SPLEXER_DIR).tar.gz
+	mkdir -p $(INCLUDEDIR)
+	cp $(SPLEXER_DIR)/splexer.h $@
+
+$(INCLUDEDIR)/sptl.h: $(SPTL_DIR).tar.gz
+	mkdir -p $(INCLUDEDIR)
+	cp $(SPTL_DIR)/sptl.h $@
+
+$(SPLEXER_DIR).tar.gz:
+	mkdir -p $(SPLEXER_DIR)
+	curl -fsSL -o $(SPLEXER_DIR).tar.gz https://github.com/onlyspxctre/splexer/archive/$(SPLEXER_VERSION).tar.gz
+	tar xf $(SPLEXER_DIR).tar.gz -C $(SPLEXER_DIR) --strip-components=1
+
+$(SPTL_DIR).tar.gz:
+	mkdir -p $(SPTL_DIR)
+	curl -fsSL -o $(SPTL_DIR).tar.gz https://github.com/onlyspxctre/sptl.h/archive/$(SPTL_VERSION).tar.gz
+	tar xf $(SPTL_DIR).tar.gz -C $(SPTL_DIR) --strip-components=1
+
+clean:
+	rm -rf $(BUILDROOT)
+	rm -rf $(OBJROOT)
+	rm -rf $(LIBROOT)
+	rm -rf $(INCLUDEDIR)
+	rm -rf *.mif
+
+depsclean:
+	rm -rf $(DEPSDIR)

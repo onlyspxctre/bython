@@ -1,0 +1,11 @@
+compile_commands.json
+
+build/
+obj/
+deps/
+lib/
+include/
+
+*.o
+*.by
+*.py
